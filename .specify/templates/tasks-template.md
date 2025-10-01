@@ -14,14 +14,15 @@
    → research.md: Extract decisions → setup tasks
 3. Generate tasks by category:
    → Setup: project init, dependencies, linting
-   → Tests: contract tests, integration tests
-   → Core: models, services, CLI commands
-   → Integration: DB, middleware, logging
-   → Polish: unit tests, performance, docs
+   → Tests: contract tests, transformer regression suites, RLS/policy validation
+   → Core: models, services, Next.js routes, Inngest functions
+   → Security & Access: encryption, secret rotation, RLS enforcement
+   → Observability & Ops: logging sinks, dashboards, alert wiring, runbook updates
+   → Performance & Polish: sub-1s guarantees, docs, manual validation
 4. Apply task rules:
    → Different files = mark [P] for parallel
    → Same file = sequential (no [P])
-   → Tests before implementation (TDD)
+   → Tests before implementation (TDD) and include monitoring/audit scaffolding before dependent code ships
 5. Number tasks sequentially (T001, T002...)
 6. Generate dependency graph
 7. Create parallel execution examples
@@ -29,7 +30,8 @@
    → All contracts have tests?
    → All entities have models?
    → All endpoints implemented?
-9. Return: SUCCESS (tasks ready for execution)
+9. Verify coverage against constitution principles (data ownership, integrity, automation, security, performance, workflow) → if gaps, add tasks
+10. Return: SUCCESS (tasks ready for execution)
 ```
 
 ## Format: `[ID] [P?] Description`
@@ -43,59 +45,58 @@
 - Paths shown below assume single project - adjust based on plan.md structure
 
 ## Phase 3.1: Setup
-- [ ] T001 Create project structure per implementation plan
-- [ ] T002 Initialize [language] project with [framework] dependencies
-- [ ] T003 [P] Configure linting and formatting tools
+- [ ] T001 Confirm feature branch, environment variables, and secret storage updates documented in plan.md
+- [ ] T002 Initialize Next.js/TypeScript module scaffolding or reuse existing directories per structure decision
+- [ ] T003 [P] Configure linting, formatting, and strict TypeScript settings (include ESLint rules for security/perf)
+- [ ] T004 [P] Provision logging/metrics bootstrap (connect to centralized sink, set baseline dashboards)
 
 ## Phase 3.2: Tests First (TDD) ⚠️ MUST COMPLETE BEFORE 3.3
 **CRITICAL: These tests MUST be written and MUST FAIL before ANY implementation**
-- [ ] T004 [P] Contract test POST /api/users in tests/contract/test_users_post.py
-- [ ] T005 [P] Contract test GET /api/users/{id} in tests/contract/test_users_get.py
-- [ ] T006 [P] Integration test user registration in tests/integration/test_registration.py
-- [ ] T007 [P] Integration test auth flow in tests/integration/test_auth.py
+- [ ] T005 [P] Contract/transformer regression tests for new Arive payloads in `tests/contract/arive/test_[feature].ts`
+- [ ] T006 [P] Integration test covering reconciliation or UI journey in `tests/integration/[feature].spec.ts`
+- [ ] T007 [P] RLS/access control test suite in `tests/security/[feature]-rls.spec.ts`
+- [ ] T008 [P] Observability harness test ensuring metrics/log events emit expected shapes
 
 ## Phase 3.3: Core Implementation (ONLY after tests are failing)
-- [ ] T008 [P] User model in src/models/user.py
-- [ ] T009 [P] UserService CRUD in src/services/user_service.py
-- [ ] T010 [P] CLI --create-user in src/cli/user_commands.py
-- [ ] T011 POST /api/users endpoint
-- [ ] T012 GET /api/users/{id} endpoint
-- [ ] T013 Input validation
-- [ ] T014 Error handling and logging
+- [ ] T009 [P] Data model or Supabase schema changes with migration scripts and audit logging hooks
+- [ ] T010 [P] Service/transformer implementation keeping Arive as source of truth (no direct Supabase drift)
+- [ ] T011 Inngest/Next.js handler implementation with retry-safe logic and structured logging
+- [ ] T012 Input validation, error handling, and TypeScript typing updates tied to transformer outputs
+- [ ] T013 Encryption/secret integration for any sensitive data touched by the feature
 
 ## Phase 3.4: Integration
-- [ ] T015 Connect UserService to DB
-- [ ] T016 Auth middleware
-- [ ] T017 Request/response logging
-- [ ] T018 CORS and security headers
+- [ ] T014 Wire service to Supabase with RLS validation and role mapping tests
+- [ ] T015 Update Inngest cron/manual trigger wiring plus dead-letter handling
+- [ ] T016 Ensure structured logs stream to sink and dashboards/alerts updated for new metrics
+- [ ] T017 Verify API surface complies with security headers, rate limits, and access policies
 
-## Phase 3.5: Polish
-- [ ] T019 [P] Unit tests for validation in tests/unit/test_validation.py
-- [ ] T020 Performance tests (<200ms)
-- [ ] T021 [P] Update docs/api.md
-- [ ] T022 Remove duplication
-- [ ] T023 Run manual-testing.md
+## Phase 3.5: Performance, Documentation, and Runbooks
+- [ ] T018 [P] Unit tests for edge cases and transformer fallbacks in `tests/unit/[feature].spec.ts`
+- [ ] T019 Performance validation proving sub-1s interaction budget (profiling or automated test)
+- [ ] T020 [P] Update documentation (README sections, runbooks) with new operational steps and monitoring links
+- [ ] T021 [P] Confirm logging/audit coverage, remove duplication, and capture lessons in inline comments
+- [ ] T022 Execute manual validation script / quickstart and attach evidence to PR
 
 ## Dependencies
-- Tests (T004-T007) before implementation (T008-T014)
-- T008 blocks T009, T015
-- T016 blocks T018
-- Implementation before polish (T019-T023)
+- Tests (Phase 3.2) and observability scaffolding before implementation (Phase 3.3)
+- Data model work (T009) blocks service integrations (T010-T015)
+- Security and RLS validation (T013, T014) must pass before exposing endpoints or UI
+- Implementation before performance/docs tasks (T018-T022)
 
 ## Parallel Example
 ```
-# Launch T004-T007 together:
-Task: "Contract test POST /api/users in tests/contract/test_users_post.py"
-Task: "Contract test GET /api/users/{id} in tests/contract/test_users_get.py"
-Task: "Integration test registration in tests/integration/test_registration.py"
-Task: "Integration test auth in tests/integration/test_auth.py"
+# Launch Phase 3.2 checks together (different directories, no overlap):
+Task: "Contract/transformer regression tests for new Arive payloads in tests/contract/arive/test_[feature].ts"
+Task: "Integration test covering reconciliation or UI journey in tests/integration/[feature].spec.ts"
+Task: "RLS/access control test suite in tests/security/[feature]-rls.spec.ts"
+Task: "Observability harness test ensuring metrics/log events emit expected shapes"
 ```
 
 ## Notes
 - [P] tasks = different files, no dependencies
-- Verify tests fail before implementing
-- Commit after each task
-- Avoid: vague tasks, same file conflicts
+- Verify tests (and monitoring hooks) fail before implementing
+- Commit after each task and document constitution alignment in PR summary
+- Avoid: vague tasks, same file conflicts, untracked manual data edits
 
 ## Task Generation Rules
 *Applied during main() execution*
@@ -113,8 +114,9 @@ Task: "Integration test auth in tests/integration/test_auth.py"
    - Quickstart scenarios → validation tasks
 
 4. **Ordering**:
-   - Setup → Tests → Models → Services → Endpoints → Polish
+   - Setup → Tests & Observability → Models → Services → Endpoints → Security → Performance/Docs
    - Dependencies block parallel execution
+   - Insert constitution-driven tasks (logging, RLS, performance) before feature considered complete
 
 ## Validation Checklist
 *GATE: Checked by main() before returning*
@@ -125,3 +127,4 @@ Task: "Integration test auth in tests/integration/test_auth.py"
 - [ ] Parallel tasks truly independent
 - [ ] Each task specifies exact file path
 - [ ] No task modifies same file as another [P] task
+- [ ] Constitution principles covered: data ownership, integrity/logging, automation/observability, security/RLS, performance, workflow compliance

@@ -47,7 +47,13 @@
 ## Constitution Check
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-[Gates determined based on constitution file]
+- [ ] **Arive Canonical Data Ownership** — Design keeps Arive as the single source of truth, forbids unsanctioned Supabase writes, and documents any manual data capture workflow.
+- [ ] **Integrity, Logging, and Audit Trails** — Plan details structured logging, transformer tests, and how audit trails persist for high-risk actions.
+- [ ] **Self-Healing Automation & Observability** — Cron jobs, retries, alerting, and manual replay pathways are described with expected dashboards/metrics.
+- [ ] **Security-First Access Control** — Encryption, secret handling, RLS enforcement, and privileged endpoint protections are accounted for.
+- [ ] **Performance-Driven, Focused Delivery** — Scope cites user feedback/metrics, enforces sub-1s budgets, and maintains strict TypeScript/error handling.
+- [ ] **Operational Guardrails** — Plan references sync schedules, logging sinks, and keeps runbooks/test coverage for data transformations up to date.
+- [ ] **Development Workflow & Quality Gates** — Branching, review, staging, and validation steps (tests, monitoring hooks) comply with governance rules.
 
 ## Project Structure
 
@@ -216,4 +222,4 @@ directories captured above]
 - [ ] Complexity deviations documented
 
 ---
-*Based on Constitution v2.1.1 - See `/memory/constitution.md`*
+*Based on Constitution v1.0.0 – See `.specify/memory/constitution.md`*

@@ -100,6 +100,15 @@ When creating this spec from a user prompt:
 - [ ] Scope is clearly bounded
 - [ ] Dependencies and assumptions identified
 
+### Constitution Alignment
+- [ ] Arive Canonical Data Ownership considerations captured (Arive as source, manual data workflows auditable)
+- [ ] Integrity, logging, and audit expectations expressed (structured logs, transformer validation, audit trails)
+- [ ] Self-healing automation & observability needs documented (cron jobs, retries, monitoring)
+- [ ] Security-first access control requirements included (encryption, RLS, privileged access)
+- [ ] Performance-driven and focused delivery targets specified (sub-1s interactions, user-backed scope)
+- [ ] Operational guardrails noted (sync schedules, runbook impacts, logging retention)
+- [ ] Development workflow & quality gates explained (branching, reviews, staging, validation)
+
 ---
 
 ## Execution Status

@@ -1,0 +1,315 @@
+openapi: 3.1.0
+info:
+  title: Loan Management Dashboard APIs
+  version: 0.1.0
+  description: |
+    Contract definitions for loan list, detail, SSN update, and manual sync triggers.
+servers:
+  - url: https://{env}.loanark.com
+    variables:
+      env:
+        default: staging
+        enum: [staging, production]
+paths:
+  /api/loans:
+    get:
+      summary: List loans visible to current user
+      description: Returns paginated loan records filtered by query parameters subject to Supabase RLS.
+      operationId: listLoans
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+          default: 1
+        - in: query
+          name: pageSize
+          schema:
+            type: integer
+            minimum: 10
+            maximum: 100
+          default: 25
+        - in: query
+          name: search
+          schema:
+            type: string
+          description: Partial match against borrower name, loan number, or property address.
+        - in: query
+          name: status
+          schema:
+            type: string
+          description: Comma-separated loan statuses to include.
+        - in: query
+          name: loanType
+          schema:
+            type: string
+        - in: query
+          name: officer
+          schema:
+            type: string
+          description: Team lead only—filter by originator_email.
+        - in: query
+          name: closingStart
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: closingEnd
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Paginated loan records
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanListResponse'
+        '401':
+          description: Authentication required
+        '403':
+          description: Officer requested loans they do not own
+  /api/loans/{id}:
+    get:
+      summary: Retrieve loan detail
+      operationId: getLoanDetail
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Loan detail with related entities
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanDetail'
+        '404':
+          description: Loan not found or user not authorized
+  /api/loans/{id}/ssn:
+    post:
+      summary: Add or update borrower SSN
+      operationId: updateBorrowerSSN
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [borrowerId, ssn]
+              properties:
+                borrowerId:
+                  type: string
+                  format: uuid
+                ssn:
+                  type: string
+                  pattern: '^\d{9}$'
+                changeReason:
+                  type: string
+                  maxLength: 500
+      responses:
+        '204':
+          description: SSN updated and audit record created
+        '400':
+          description: Validation error
+        '403':
+          description: User not permitted to edit SSN for this borrower
+  /api/jobs/reconcile-all-loans:
+    post:
+      summary: Trigger manual reconciliation
+      operationId: triggerManualSync
+      description: Enqueues Inngest event to execute full Arive reconciliation.
+      security:
+        - bearerAuth: []
+      responses:
+        '202':
+          description: Sync job accepted
+        '429':
+          description: Sync already in progress; retry later
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    LoanListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoanSummary'
+        pagination:
+          type: object
+          properties:
+            page:
+              type: integer
+            pageSize:
+              type: integer
+            totalPages:
+              type: integer
+            totalCount:
+              type: integer
+      required: [data, pagination]
+    LoanSummary:
+      type: object
+      required: [id, loanNumber, borrowerName, propertyAddress, amount, status, stage, closingDate, lastSyncedAt]
+      properties:
+        id:
+          type: string
+        loanNumber:
+          type: string
+        borrowerName:
+          type: string
+        propertyAddress:
+          type: string
+        amount:
+          type: number
+          format: float
+        status:
+          type: string
+        stage:
+          type: string
+        closingDate:
+          type: string
+          format: date
+        lastSyncedAt:
+          type: string
+          format: date-time
+    LoanDetail:
+      type: object
+      required: [loan, borrowers, property, timeline, keyDates, audit]
+      properties:
+        loan:
+          $ref: '#/components/schemas/LoanSummary'
+        borrowers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Borrower'
+        property:
+          $ref: '#/components/schemas/Property'
+        timeline:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimelineEvent'
+        keyDates:
+          $ref: '#/components/schemas/KeyDates'
+        audit:
+          type: object
+          properties:
+            lastSsnUpdate:
+              $ref: '#/components/schemas/SsnAuditEntry'
+            failureBanner:
+              type: object
+              properties:
+                level:
+                  type: string
+                  enum: [ok, warning, critical]
+                failureCount:
+                  type: integer
+                lastSuccess:
+                  type: string
+                  format: date-time
+    Borrower:
+      type: object
+      required: [id, role, firstName, lastName, ssnMasked]
+      properties:
+        id:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [primary, co-borrower]
+        firstName:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        ssnMasked:
+          type: string
+        manualSsnEnteredAt:
+          type: string
+          format: date-time
+        manualSsnEnteredBy:
+          type: string
+          format: email
+    Property:
+      type: object
+      required: [address, occupancy, propertyType]
+      properties:
+        address:
+          type: string
+        occupancy:
+          type: string
+        propertyType:
+          type: string
+        appraisedValue:
+          type: number
+          format: float
+    TimelineEvent:
+      type: object
+      required: [stage, status]
+      properties:
+        stage:
+          type: string
+        status:
+          type: string
+          enum: [completed, current, pending]
+        completedAt:
+          type: string
+          format: date-time
+        expectedCompletion:
+          type: string
+          format: date
+        overdue:
+          type: boolean
+    KeyDates:
+      type: object
+      properties:
+        applicationSubmittedAt:
+          type: string
+          format: date
+        appraisalOrderedAt:
+          type: string
+          format: date
+        titleReceivedAt:
+          type: string
+          format: date
+        closingScheduledAt:
+          type: string
+          format: date
+        fundedAt:
+          type: string
+          format: date
+    SsnAuditEntry:
+      type: object
+      required: [changedByEmail, changeReason, createdAt]
+      properties:
+        changedByEmail:
+          type: string
+          format: email
+        changeReason:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        ipAddress:
+          type: string
+        userAgent:
+          type: string
